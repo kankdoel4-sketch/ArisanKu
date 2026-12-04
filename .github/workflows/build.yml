@@ -19,6 +19,19 @@ jobs:
       - run: flutter create . --org com.arisan.ku --project-name arisan_ku
       - run: cp /tmp/main.dart lib/main.dart
       - run: cp /tmp/pubspec.yaml pubspec.yaml
+      - run: |
+          python3 -c "
+          import pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          t = p.read_text()
+          if 'com.google.android.gms.ads.APPLICATION_ID' not in t:
+              t = t.replace('</application>', '''        <meta-data
+              android:name=\"com.google.android.gms.ads.APPLICATION_ID\"
+              android:value=\"ca-app-pub-3940256099942544~3347511713\"/>
+          </application>''')
+              p.write_text(t)
+          print('Manifest patched')
+          "
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
