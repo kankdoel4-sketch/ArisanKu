@@ -1,130 +1,98 @@
 import 'package:flutter/material.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'dart:math';
+import 'package:intl/intl.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  MobileAds.instance.initialize();
-  runApp(ArisanApp());
+  runApp(ArisanKuApp());
 }
 
-class ArisanApp extends StatelessWidget {
+class ArisanKuApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'ArisanKu',
-      theme: ThemeData(primarySwatch: Colors.teal),
-      home: ArisanHome(),
-    );
-  }
-}
-
-class Member {
-  String name;
-  bool paid;
-  Member({required this.name, this.paid = false});
-}
-
-class ArisanHome extends StatefulWidget {
-  @override
-  _ArisanHomeState createState() => _ArisanHomeState();
-}
-
-class _ArisanHomeState extends State<ArisanHome> {
-  List<Member> members = List.generate(10, (i) => Member(name: 'Slot Kosong'));
-  RewardedAd? _rewardedAd;
-  bool _isAdLoaded = false;
-  String _winner = '';
-  bool _isWaitingForDraw = false;
-
-  // ID ASLI LU
-  final String _adUnitId = 'ca-app-pub-7323040896053175/6009115273';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRewardedAd();
-  }
-
-  void _loadRewardedAd() {
-    RewardedAd.load(
-      adUnitId: _adUnitId,
-      request: AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          setState(() { _rewardedAd = ad; _isAdLoaded = true; });
-        },
-        onAdFailedToLoad: (err) {
-          setState(() { _isAdLoaded = false; });
-          Future.delayed(Duration(seconds: 5), _loadRewardedAd);
-        },
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primarySwatch: Colors.green,
+        useMaterial3: true,
       ),
+      home: HomePage(),
     );
   }
+}
 
-  bool get allPaid {
-    // Cek: semua slot udah ada nama DAN udah bayar semua
-    if (members.isEmpty) return false;
-    return members.every((m) => m.name != 'Slot Kosong' && m.paid);
-  }
+class Anggota {
+  String nama;
+  String wa;
+  bool sudahBayar;
+  bool sudahDapat;
+  Anggota({required this.nama, required this.wa, this.sudahBayar = false, this.sudahDapat = false});
+}
 
-  void _showAddSlotAd() {
-    if (!_isAdLoaded) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Memuat Iklan... Coba lagi sebentar')));
-      return;
-    }
-    _rewardedAd?.show(onUserEarnedReward: (ad, reward) {
-      setState(() {
-        int idx = members.indexWhere((m) => m.name == 'Slot Kosong');
-        if (idx != -1) {
-          members[idx].name = 'Anggota ${idx + 1}';
-        }
-      });
-      _loadRewardedAd();
-    });
-  }
+class GrupArisan {
+  String namaGrup;
+  int iuran;
+  String jadwal;
+  List<Anggota> anggota;
+  GrupArisan({required this.namaGrup, required this.iuran, required this.jadwal, required this.anggota});
+}
 
-  // === FITUR BARU: UNDIAN PEMENANG WAJIB NONTON IKLAN ===
-  void _onUndianClicked() {
-    if (!_isAdLoaded) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Memuat Iklan Undian... Tunggu sebentar')));
-      _loadRewardedAd();
-      return;
-    }
-    // Tandai lagi nunggu undian, biar abis nonton langsung undian
-    setState(() { _isWaitingForDraw = true; });
-    _rewardedAd?.show(onUserEarnedReward: (ad, reward) {
-      // ABIS NONTON IKLAN, BARU UNDIAN JALAN
-      _doUndian();
-      _loadRewardedAd();
-    });
-    // Kalau user skip iklan, batalin
-    _rewardedAd?.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        if (_isWaitingForDraw) {
-          setState(() { _isWaitingForDraw = false; });
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tonton sampai habis untuk Undian!')));
-        }
-        ad.dispose();
-      },
-    );
-  }
+class HomePage extends StatefulWidget {
+  @override
+  _HomePageState createState() => _HomePageState();
+}
 
-  void _doUndian() {
-    final random = Random();
-    final validMembers = members.where((m) => m.name != 'Slot Kosong').toList();
-    final picked = validMembers[random.nextInt(validMembers.length)];
-    setState(() {
-      _winner = picked.name;
-      _isWaitingForDraw = false;
-    });
+class _HomePageState extends State<HomePage> {
+  List<GrupArisan> grupList = [
+    GrupArisan(
+      namaGrup: 'Arisan Gang Melati',
+      iuran: 100000,
+      jadwal: 'Mingguan',
+      anggota: [
+        Anggota(nama: 'Mak Ani', wa: '628123456789', sudahBayar: true),
+        Anggota(nama: 'Kak Sari', wa: '628123456790', sudahBayar: true),
+        Anggota(nama: 'Bang Aldo', wa: '628123456791', sudahBayar: false),
+        Anggota(nama: 'Mak Uli', wa: '628123456792', sudahBayar: false),
+      ],
+    ),
+  ];
+
+  final formatRupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+
+  void _tambahGrup() {
+    String nama = '';
+    String iuranStr = '';
+    String jadwal = 'Mingguan';
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text('🎉 PEMENANG! 🎉'),
-        content: Text('Selamat! Pemenang arisan kali ini adalah:\n\n$_winner', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text('OK'))],
+      builder: (ctx) => AlertDialog(
+        title: Text('Buat Grup Arisan Baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(decoration: InputDecoration(labelText: 'Nama Grup'), onChanged: (v) => nama = v),
+            TextField(decoration: InputDecoration(labelText: 'Iuran per orang, contoh: 100000'), keyboardType: TextInputType.number, onChanged: (v) => iuranStr = v),
+            DropdownButton<String>(
+              value: jadwal,
+              isExpanded: true,
+              items: ['Mingguan', 'Bulanan'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: (v) { setState(() => jadwal = v!); },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Batal')),
+          ElevatedButton(
+            onPressed: () {
+              if (nama.isNotEmpty && iuranStr.isNotEmpty) {
+                setState(() {
+                  grupList.add(GrupArisan(namaGrup: nama, iuran: int.tryParse(iuranStr) ?? 0, jadwal: jadwal, anggota: []));
+                });
+                Navigator.pop(ctx);
+              }
+            },
+            child: Text('Buat Grup'),
+          ),
+        ],
       ),
     );
   }
@@ -132,59 +100,162 @@ class _ArisanHomeState extends State<ArisanHome> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('ArisanKu - Admin'), backgroundColor: Colors.teal),
+      appBar: AppBar(
+        title: Text('ArisanKu - Arisan Digital Kampung', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        backgroundColor: Colors.green[700],
+      ),
+      body: grupList.isEmpty
+          ? Center(child: Text('Belum ada grup, buat dulu bos!'))
+          : ListView.builder(
+              itemCount: grupList.length,
+              itemBuilder: (ctx, i) {
+                final g = grupList[i];
+                int sudahBayar = g.anggota.where((a) => a.sudahBayar).length;
+                int totalTerkumpul = sudahBayar * g.iuran;
+                return Card(
+                  margin: EdgeInsets.all(10),
+                  elevation: 3,
+                  child: ListTile(
+                    leading: CircleAvatar(backgroundColor: Colors.green, child: Icon(Icons.groups, color: Colors.white)),
+                    title: Text(g.namaGrup, style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${g.anggota.length} Anggota • ${g.jadwal} • ${formatRupiah.format(g.iuran)}/orang\nTerkumpul: ${formatRupiah.format(totalTerkumpul)} • Sudah Bayar: $sudahBayar/${g.anggota.length}'),
+                    isThreeLine: true,
+                    trailing: Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => DetailGrupPage(grup: g, onUpdate: () => setState(() {}))));
+                    },
+                  ),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _tambahGrup,
+        backgroundColor: Colors.green[700],
+        icon: Icon(Icons.add, color: Colors.white),
+        label: Text('Buat Grup', style: TextStyle(color: Colors.white)),
+      ),
+    );
+  }
+}
+
+class DetailGrupPage extends StatefulWidget {
+  final GrupArisan grup;
+  final VoidCallback onUpdate;
+  DetailGrupPage({required this.grup, required this.onUpdate});
+  @override
+  _DetailGrupPageState createState() => _DetailGrupPageState();
+}
+
+class _DetailGrupPageState extends State<DetailGrupPage> {
+  final formatRupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+
+  void _tambahAnggota() {
+    String nama = '';
+    String wa = '';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Tambah Anggota'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(decoration: InputDecoration(labelText: 'Nama'), onChanged: (v) => nama = v),
+            TextField(decoration: InputDecoration(labelText: 'No WA, contoh: 62812...'), keyboardType: TextInputType.phone, onChanged: (v) => wa = v),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Batal')),
+          ElevatedButton(
+            onPressed: () {
+              if (nama.isNotEmpty) {
+                setState(() => widget.grup.anggota.add(Anggota(nama: nama, wa: wa)));
+                widget.onUpdate();
+                Navigator.pop(ctx);
+              }
+            },
+            child: Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.grup;
+    int sudahBayar = g.anggota.where((a) => a.sudahBayar).length;
+    int total = sudahBayar * g.iuran;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(g.namaGrup), backgroundColor: Colors.green[700], foregroundColor: Colors.white),
       body: Column(
         children: [
-          if (_winner.isNotEmpty)
-            Container(
-              width: double.infinity, color: Colors.amber[100],
-              padding: EdgeInsets.all(12),
-              child: Text('🏆 Pemenang Terakhir: $_winner', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+          Container(
+            width: double.infinity,
+            color: Colors.green[50],
+            padding: EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Total Terkumpul: ${formatRupiah.format(total)}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.green[800])),
+                SizedBox(height: 4),
+                Text('Iuran: ${formatRupiah.format(g.iuran)} • ${g.jadwal} • Sudah Bayar: $sudahBayar/${g.anggota.length} orang'),
+                SizedBox(height: 8),
+                LinearProgressIndicator(value: g.anggota.isEmpty ? 0 : sudahBayar / g.anggota.length, color: Colors.green),
+              ],
             ),
+          ),
+          Padding(
+            padding: EdgeInsets.all(12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Daftar Anggota', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ElevatedButton.icon(onPressed: () { setState(() { for (var a in g.anggota) a.sudahBayar = false; }); widget.onUpdate(); }, icon: Icon(Icons.refresh, size: 16), label: Text('Reset Periode Baru')),
+              ],
+            ),
+          ),
           Expanded(
             child: ListView.builder(
-              itemCount: members.length,
-              itemBuilder: (context, i) {
-                return ListTile(
-                  leading: CircleAvatar(child: Text('${i + 1}')),
-                  title: Text(members[i].name),
-                  trailing: Checkbox(
-                    value: members[i].paid,
-                    onChanged: (v) => setState(() => members[i].paid = v ?? false),
+              itemCount: g.anggota.length,
+              itemBuilder: (ctx, i) {
+                final a = g.anggota[i];
+                return Card(
+                  margin: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: ListTile(
+                    leading: CircleAvatar(child: Text(a.nama[0].toUpperCase())),
+                    title: Text(a.nama, style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('WA: ${a.wa} ${a.sudahDapat ? "• Sudah Dapat Arisan" : ""}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Checkbox(
+                          value: a.sudahBayar,
+                          activeColor: Colors.green,
+                          onChanged: (v) { setState(() => a.sudahBayar = v ?? false); widget.onUpdate(); },
+                        ),
+                        Text(a.sudahBayar ? 'Lunas' : 'Belum', style: TextStyle(color: a.sudahBayar ? Colors.green : Colors.red, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    onLongPress: () {
+                      setState(() => a.sudahDapat = !a.sudahDapat);
+                      widget.onUpdate();
+                    },
                   ),
-                  onTap: () {
-                    // Edit nama
-                    TextEditingController c = TextEditingController(text: members[i].name);
-                    showDialog(context: context, builder: (_) => AlertDialog(
-                      title: Text('Edit Nama'),
-                      content: TextField(controller: c),
-                      actions: [TextButton(onPressed: () { setState(() => members[i].name = c.text); Navigator.pop(context); }, child: Text('Simpan'))],
-                    ));
-                  },
                 );
               },
             ),
           ),
-          // TOMBOL TAMBAH SLOT (IKLAN)
           Padding(
-            padding: EdgeInsets.all(10),
-            child: ElevatedButton(
-              onPressed: _showAddSlotAd,
-              child: Text(_isAdLoaded ? 'Tonton Iklan + Tambah Slot' : 'Memuat Iklan...'),
-              style: ElevatedButton.styleFrom(minimumSize: Size(double.infinity, 50)),
-            ),
+            padding: EdgeInsets.all(12),
+            child: Text('Tips: Tekan lama nama anggota untuk tandai Sudah Dapat Arisan. Centang untuk tandai Sudah Bayar.', style: TextStyle(color: Colors.grey, fontSize: 12)),
           ),
-          // TOMBOL UNDIAN - HANYA MUNCUL KALAU SEMUA UDAH BAYAR
-          if (allPaid)
-            Padding(
-              padding: EdgeInsets.fromLTRB(10, 0, 10, 16),
-              child: ElevatedButton(
-                onPressed: _onUndianClicked,
-                child: Text('🎲 UNDIAN PEMENANG - Tonton Iklan Dulu'),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white, minimumSize: Size(double.infinity, 55)),
-              ),
-            ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _tambahAnggota,
+        backgroundColor: Colors.green[700],
+        child: Icon(Icons.person_add, color: Colors.white),
       ),
     );
   }
