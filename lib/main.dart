@@ -117,7 +117,7 @@ class DetailGrupPage extends StatefulWidget {
 
 class _DetailGrupPageState extends State<DetailGrupPage> {
   final formatRupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-  final String _rewardId = 'ca-app-pub-7323040896053175/6009115273';
+  final String _rewardId = 'ca-app-pub-7323040896053175/4812417828';
   RewardedAd? _rewardedAd;
   bool _isLoadingAd = false;
 
